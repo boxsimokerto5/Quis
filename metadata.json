@@ -1,0 +1,6 @@
+{
+  "name": "KoinKuis 3D",
+  "description": "Game kuis interaktif 3D dengan efek fisika Three.js, sistem saldo koin, dan simulasi penukaran ke GoPay, DANA, serta OVO.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
