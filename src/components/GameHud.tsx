@@ -53,43 +53,89 @@ export function GameHud({
   const timerUrgent = timeLeft <= 4 && !feedback;
 
   return (
-    <div className="fixed inset-0 z-10 pointer-events-none flex flex-col justify-between p-3 sm:p-5">
+    <div className="fixed inset-0 z-10 h-[100dvh] pointer-events-none flex flex-col justify-between p-2.5 sm:p-5">
       {/* Top Perimeter HUD */}
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        {/* Top-Left: Total Saldo Koin + Streak */}
-        <div className="relative pointer-events-auto flex items-center gap-3 rounded-xl border border-amber-500/35 bg-[#0e1320]/92 px-3.5 py-2">
-          <CoinIcon className="w-7 h-7 shrink-0" />
-          <div>
-            <div className="text-[11px] font-medium text-slate-400 leading-none">
-              Total Saldo Koin
-            </div>
-            <div className="flex items-baseline gap-2 mt-0.5">
-              <span className="font-mono-num text-lg sm:text-xl font-bold text-amber-300 leading-none">
-                {coinBalance.toLocaleString('id-ID')}
-              </span>
-              {streak > 0 && (
-                <span className="text-xs font-semibold text-emerald-400 whitespace-nowrap">
-                  · Seri ×{streak}
+      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2 sm:gap-3 shrink-0">
+        {/* Row 1 on mobile: Balance (Left) + Action Icons (Right) */}
+        <div className="flex items-center justify-between gap-2 sm:contents">
+          {/* Top-Left: Total Saldo Koin + Streak */}
+          <div className="relative pointer-events-auto sm:order-1 flex items-center gap-2.5 rounded-xl border border-amber-500/35 bg-[#0e1320]/92 px-3 py-1.5 sm:px-3.5 sm:py-2">
+            <CoinIcon className="w-6 h-6 sm:w-7 sm:h-7 shrink-0" />
+            <div>
+              <div className="text-[10px] sm:text-[11px] font-medium text-slate-400 leading-none">
+                Saldo Koin
+              </div>
+              <div className="flex items-baseline gap-1.5 mt-0.5">
+                <span className="font-mono-num text-base sm:text-xl font-bold text-amber-300 leading-none">
+                  {coinBalance.toLocaleString('id-ID')}
                 </span>
-              )}
+                {streak > 0 && (
+                  <span className="text-[11px] sm:text-xs font-semibold text-emerald-400 whitespace-nowrap">
+                    · ×{streak}
+                  </span>
+                )}
+              </div>
             </div>
+
+            {lastCoinDelta && (
+              <div
+                key={lastCoinDelta.key}
+                className={`animate-coin-delta pointer-events-none absolute -bottom-6 left-3 font-mono-num text-xs sm:text-sm font-bold ${
+                  lastCoinDelta.amount >= 0 ? 'text-emerald-400' : 'text-rose-400'
+                }`}
+              >
+                {lastCoinDelta.amount >= 0 ? `+${lastCoinDelta.amount}` : lastCoinDelta.amount} Koin
+              </div>
+            )}
           </div>
 
-          {lastCoinDelta && (
-            <div
-              key={lastCoinDelta.key}
-              className={`animate-coin-delta pointer-events-none absolute -bottom-7 left-4 font-mono-num text-sm font-bold ${
-                lastCoinDelta.amount >= 0 ? 'text-emerald-400' : 'text-rose-400'
-              }`}
+          {/* Top-Right: Wallet, Reset Cam, Mute, Pause */}
+          <div className="pointer-events-auto sm:order-3 flex items-center gap-1.5 sm:gap-2">
+            <button
+              type="button"
+              onClick={onOpenWallet}
+              aria-label="Tukar Koin"
+              className="flex h-9 sm:h-10 items-center gap-1.5 rounded-xl border border-amber-500/35 bg-[#0e1320]/92 px-2.5 sm:px-3.5 text-xs font-semibold text-amber-300 transition-colors hover:border-amber-400/70 hover:bg-amber-500/15 whitespace-nowrap cursor-pointer"
             >
-              {lastCoinDelta.amount >= 0 ? `+${lastCoinDelta.amount}` : lastCoinDelta.amount} Koin
-            </div>
-          )}
+              <Wallet className="w-4 h-4" />
+              <span className="hidden sm:inline">Tukar Koin</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onResetCamera}
+              title="Reset Kamera"
+              aria-label="Reset posisi kamera"
+              className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-xl border border-white/12 bg-[#0e1320]/92 text-slate-300 transition-colors hover:border-white/30 hover:text-white cursor-pointer"
+            >
+              <RotateCcw className="w-4 h-4" />
+            </button>
+
+            <button
+              type="button"
+              onClick={onToggleMute}
+              title={muted ? 'Nyalakan Suara' : 'Matikan Suara'}
+              aria-label={muted ? 'Nyalakan suara' : 'Matikan suara'}
+              className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-xl border border-white/12 bg-[#0e1320]/92 text-slate-300 transition-colors hover:border-white/30 hover:text-white cursor-pointer"
+            >
+              {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+            </button>
+
+            <button
+              type="button"
+              onClick={onPause}
+              title="Jeda (Esc)"
+              aria-label="Jeda permainan"
+              className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-xl border border-white/12 bg-[#0e1320]/92 text-slate-300 transition-colors hover:border-white/30 hover:text-white cursor-pointer"
+            >
+              <Pause className="w-4 h-4" />
+            </button>
+          </div>
         </div>
 
-        {/* Top-Center: Question Counter & Countdown */}
-        <div className="pointer-events-auto order-3 sm:order-2 w-full sm:w-auto sm:min-w-[270px] rounded-xl border border-white/12 bg-[#0e1320]/92 px-4 py-2">
-          <div className="flex items-center justify-between gap-4 text-xs">
+        {/* Question Counter & Countdown */}
+        <div className="pointer-events-auto sm:order-2 w-full sm:w-auto sm:min-w-[270px] rounded-xl border border-white/12 bg-[#0e1320]/92 px-3.5 py-1.5 sm:px-4 sm:py-2">
+          <div className="flex items-center justify-between gap-3 text-[11px] sm:text-xs">
             <span className="font-semibold text-slate-200 whitespace-nowrap">
               Soal {questionIndex + 1} / {totalQuestions}
             </span>
@@ -102,7 +148,7 @@ export function GameHud({
               {Math.ceil(timeLeft)}d
             </span>
           </div>
-          <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+          <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
             <div
               className={`h-full transition-[width] duration-150 ${
                 timerUrgent ? 'bg-rose-500' : 'bg-amber-400'
@@ -111,56 +157,14 @@ export function GameHud({
             />
           </div>
         </div>
-
-        {/* Top-Right: Wallet, Reset Cam, Mute, Pause */}
-        <div className="pointer-events-auto order-2 sm:order-3 flex items-center gap-2">
-          <button
-            type="button"
-            onClick={onOpenWallet}
-            className="flex h-10 items-center gap-2 rounded-xl border border-amber-500/35 bg-[#0e1320]/92 px-3.5 text-xs font-semibold text-amber-300 transition-colors hover:border-amber-400/70 hover:bg-amber-500/15 whitespace-nowrap cursor-pointer"
-          >
-            <Wallet className="w-4 h-4" />
-            <span className="hidden sm:inline">Tukar Koin</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={onResetCamera}
-            title="Reset Kamera"
-            aria-label="Reset posisi kamera"
-            className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/12 bg-[#0e1320]/92 text-slate-300 transition-colors hover:border-white/30 hover:text-white cursor-pointer"
-          >
-            <RotateCcw className="w-4 h-4" />
-          </button>
-
-          <button
-            type="button"
-            onClick={onToggleMute}
-            title={muted ? 'Nyalakan Suara' : 'Matikan Suara'}
-            aria-label={muted ? 'Nyalakan suara' : 'Matikan suara'}
-            className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/12 bg-[#0e1320]/92 text-slate-300 transition-colors hover:border-white/30 hover:text-white cursor-pointer"
-          >
-            {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
-          </button>
-
-          <button
-            type="button"
-            onClick={onPause}
-            title="Jeda (Esc)"
-            aria-label="Jeda permainan"
-            className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/12 bg-[#0e1320]/92 text-slate-300 transition-colors hover:border-white/30 hover:text-white cursor-pointer"
-          >
-            <Pause className="w-4 h-4" />
-          </button>
-        </div>
       </div>
 
       {/* Bottom Collapsible Quiz Dock */}
-      <div className="flex flex-col items-center w-full">
+      <div className="flex flex-col items-center w-full shrink-0">
         <button
           type="button"
           onClick={onToggleDock}
-          className="pointer-events-auto mb-1.5 flex items-center gap-1.5 rounded-t-lg border border-b-0 border-white/12 bg-[#0e1320]/94 px-3.5 py-1 text-[11px] font-semibold text-slate-300 hover:text-white cursor-pointer"
+          className="pointer-events-auto mb-1 flex items-center gap-1.5 rounded-t-lg border border-b-0 border-white/12 bg-[#0e1320]/94 px-3.5 py-1 text-[11px] font-semibold text-slate-300 hover:text-white cursor-pointer"
         >
           {dockCollapsed ? (
             <>
@@ -176,14 +180,14 @@ export function GameHud({
         </button>
 
         {!dockCollapsed && (
-          <div className="pointer-events-auto w-full max-w-[860px] rounded-2xl border border-white/12 bg-[#0e1320]/94 p-4 sm:p-5 shadow-2xl">
+          <div className="pointer-events-auto w-full max-w-[860px] max-h-[55dvh] sm:max-h-none overflow-y-auto overscroll-contain modal-scroll rounded-2xl border border-white/12 bg-[#0e1320]/94 p-3 sm:p-5 shadow-2xl">
             {/* Question */}
-            <h2 className="font-display text-base sm:text-xl font-bold text-slate-50 leading-snug">
+            <h2 className="font-display text-sm sm:text-xl font-bold text-slate-50 leading-snug">
               {question.question}
             </h2>
 
             {/* 4 Interactive Answer Buttons (synchronized with 3D pedestals) */}
-            <div className="mt-3.5 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div className="mt-2.5 sm:mt-3.5 grid grid-cols-1 sm:grid-cols-2 gap-1.5 sm:gap-2.5">
               {question.options.map((optText, idx) => {
                 const isSelected = feedback?.selectedIndex === idx;
                 const isCorrectOpt = feedback?.correctIndex === idx;
@@ -219,22 +223,22 @@ export function GameHud({
                     onClick={() => onSelectAnswer(idx)}
                     onMouseEnter={() => !feedback && onHoverOption(idx)}
                     onMouseLeave={() => !feedback && onHoverOption(null)}
-                    className={`flex items-center gap-3 rounded-xl border px-3.5 py-3 text-left transition-all duration-150 min-h-[48px] cursor-pointer disabled:cursor-default ${btnStyle}`}
+                    className={`flex items-center gap-2.5 sm:gap-3 rounded-xl border px-3 py-2 sm:px-3.5 sm:py-3 text-left transition-all duration-150 min-h-[42px] sm:min-h-[48px] cursor-pointer disabled:cursor-default ${btnStyle}`}
                   >
                     <span
-                      className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg font-display text-xs font-bold ${badgeStyle}`}
+                      className={`flex h-6 w-6 sm:h-7 sm:w-7 shrink-0 items-center justify-center rounded-lg font-display text-xs font-bold ${badgeStyle}`}
                     >
                       {OPTION_LETTERS[idx]}
                     </span>
-                    <span className="text-sm font-medium leading-snug">{optText}</span>
+                    <span className="text-xs sm:text-sm font-medium leading-snug">{optText}</span>
                   </button>
                 );
               })}
             </div>
 
-            {/* Answer Feedback & Next Button */}
+            {/* Answer Feedback & Next Button (CTA placed first on mobile so never missed) */}
             {feedback && (
-              <div className="mt-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#141a2c] px-4 py-3">
+              <div className="mt-2.5 sm:mt-3.5 flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 rounded-xl border border-white/10 bg-[#141a2c] px-3.5 py-2.5 sm:px-4 sm:py-3">
                 <div className="text-xs sm:text-sm leading-relaxed">
                   <span
                     className={`font-bold ${
@@ -242,10 +246,10 @@ export function GameHud({
                     }`}
                   >
                     {feedback.isTimeout
-                      ? 'Waktu Habis! (−50 Koin)'
+                      ? 'Waktu Habis! (−30 Koin)'
                       : feedback.isCorrect
                         ? `Benar! (+${feedback.coinDelta} Koin)`
-                        : 'Kurang Tepat! (−50 Koin)'}
+                        : 'Kurang Tepat! (−30 Koin)'}
                   </span>{' '}
                   <span className="text-slate-300">{feedback.explanation}</span>
                 </div>

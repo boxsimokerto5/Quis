@@ -4,10 +4,10 @@ import { EWalletProvider, ExchangeTier, RedemptionRecord } from '../types/game';
 import { CoinIcon, WalletProviderLogo } from './BrandSvg';
 
 export const EXCHANGE_TIERS: ExchangeTier[] = [
-  { id: 'tier-5k', coins: 500, idr: 5000, label: 'Rp 5.000' },
-  { id: 'tier-10k', coins: 1000, idr: 10000, label: 'Rp 10.000' },
-  { id: 'tier-25k', coins: 2500, idr: 25000, label: 'Rp 25.000' },
-  { id: 'tier-50k', coins: 5000, idr: 50000, label: 'Rp 50.000' },
+  { id: 'tier-5k', coins: 10000, idr: 5000, label: 'Rp 5.000' },
+  { id: 'tier-10k', coins: 20000, idr: 10000, label: 'Rp 10.000' },
+  { id: 'tier-25k', coins: 50000, idr: 25000, label: 'Rp 25.000' },
+  { id: 'tier-50k', coins: 100000, idr: 50000, label: 'Rp 50.000' },
 ];
 
 const PROVIDERS: { id: EWalletProvider; name: string; accent: string }[] = [

@@ -24,8 +24,8 @@ import {
   SessionStats,
 } from './types/game';
 
-const WRONG_PENALTY = 50;
-const BASE_REWARD = 100;
+const WRONG_PENALTY = 30;
+const BASE_REWARD = 50;
 
 const STORAGE_BALANCE_KEY = 'koinkuis_coin_balance_v1';
 const STORAGE_HISTORY_KEY = 'koinkuis_redemption_history_v1';
@@ -226,9 +226,7 @@ export default function App() {
 
       if (isCorrect) {
         const nextStreak = streak + 1;
-        const streakBonus = Math.min(150, (nextStreak - 1) * 25);
-        const speedBonus = timeLeft >= settings.questionDurationSec * 0.65 ? 25 : 0;
-        const reward = BASE_REWARD + streakBonus + speedBonus;
+        const reward = BASE_REWARD;
 
         setStreak(nextStreak);
         setCoinBalance((prev) => prev + reward);
@@ -288,7 +286,7 @@ export default function App() {
         soundEngine.playWrong();
       }
     },
-    [phase, feedback, currentQuestion, streak, timeLeft, settings.questionDurationSec]
+    [phase, feedback, currentQuestion, streak]
   );
 
   const handleNextQuestion = useCallback(() => {
@@ -478,7 +476,7 @@ export default function App() {
   };
 
   return (
-    <main className="relative w-screen h-screen overflow-hidden bg-[#0b0e17]">
+    <main className="relative w-screen h-[100dvh] overflow-hidden bg-[#0b0e17]">
       {/* Isolated Full-Viewport 3D Three.js Arena */}
       <QuizArenaCanvas
         ref={arenaRef}

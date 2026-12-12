@@ -103,8 +103,9 @@ export function SettingsModal({
           {/* Rules & Controls Guide */}
           <div className="rounded-xl border border-white/10 bg-[#0d111d] p-3.5 text-xs text-slate-300 space-y-1.5 leading-relaxed">
             <div className="font-bold text-white">Aturan & Kontrol Arena 3D</div>
-            <p>• Jawab benar: +100 Koin + bonus seri & kecepatan.</p>
-            <p>• Jawab salah / waktu habis: −50 Koin.</p>
+            <p>• Jawab benar: +50 Koin per soal.</p>
+            <p>• Jawab salah / waktu habis: −30 Koin.</p>
+            <p>• Penukaran e-wallet mulai dari 10.000 Koin = Rp 5.000.</p>
             <p>• Klik langsung pedestal A/B/C/D di scene 3D atau tekan tombol A–D / 1–4.</p>
             <p>• Tekan H untuk menyembunyikan panel bawah agar pemandangan 3D lebih luas.</p>
           </div>

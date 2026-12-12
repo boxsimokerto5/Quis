@@ -31,7 +31,7 @@ export function SessionModal({
       aria-modal="true"
       aria-label={mode === 'paused' ? 'Permainan Dijeda' : 'Hasil Sesi Kuis'}
     >
-      <div className="w-full max-w-md rounded-2xl border border-white/12 bg-[#111626] p-6 text-slate-100 shadow-2xl">
+      <div className="w-full max-w-md max-h-[90dvh] overflow-y-auto modal-scroll rounded-2xl border border-white/12 bg-[#111626] p-5 sm:p-6 text-slate-100 shadow-2xl">
         <div className="flex items-center gap-3">
           {mode === 'gameover' ? (
             <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-amber-500/20 text-amber-400">

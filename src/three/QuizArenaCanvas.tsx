@@ -336,13 +336,13 @@ export const QuizArenaCanvas = forwardRef<QuizArenaHandle, QuizArenaCanvasProps>
             const orbitSway = Math.sin(elapsed * 0.32) * 0.9;
             _desiredCamPos.set(
               (isMobile ? 0 : -2.1) + orbitSway,
-              isMobile ? 5.2 : 4.5,
-              isMobile ? 11.4 : 9.6
+              isMobile ? 5.1 : 4.5,
+              isMobile ? 10.6 : 9.6
             );
-            _desiredTarget.set(isMobile ? 0 : -1.55, 1.3, -0.35);
+            _desiredTarget.set(isMobile ? 0 : -1.65, isMobile ? -0.75 : 1.25, -0.45);
           } else {
-            _desiredCamPos.set(0, isMobile ? 6.2 : 5.15, isMobile ? 11.8 : 9.2);
-            _desiredTarget.set(0, isMobile ? 0.65 : 0.95, 0.45);
+            _desiredCamPos.set(0, isMobile ? 6.4 : 5.15, isMobile ? 12.2 : 9.2);
+            _desiredTarget.set(0, isMobile ? -0.35 : 0.95, 0.45);
           }
           const dampFactor = 1 - Math.exp(-3.8 * dt);
           camera.position.lerp(_desiredCamPos, dampFactor);
