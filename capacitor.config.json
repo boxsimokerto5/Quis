@@ -1,0 +1,12 @@
+{
+  "appId": "koinkuis3d.gecckocreator",
+  "appName": "KoinKuis 3D",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "backgroundColor": "#0b0e17",
+    "allowMixedContent": false
+  }
+}

@@ -1,0 +1,204 @@
+name: Build Android APK & AAB (Capacitor + TopOn)
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-android:
+    name: Build Signed Release APK & AAB
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Setup Java 21 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install dependencies & build web bundle
+        run: |
+          npm ci
+          npm run build
+
+      - name: Install Capacitor CLI, Android & Assets Generator (CI only)
+        run: |
+          npm install --no-save @capacitor/core@7.1.0 @capacitor/cli@7.1.0 @capacitor/android@7.1.0 @capacitor/assets@3.0.5
+
+      - name: Initialize Capacitor Android project
+        run: |
+          rm -rf android
+          npx cap add android
+
+      - name: Prepare Capacitor app icons & splash from KoinKuis 3D coin icon
+        run: |
+          sudo apt-get update && sudo apt-get install -y librsvg2-bin
+
+          # 1. Legacy & store icon (1024x1024)
+          rsvg-convert -w 1024 -h 1024 assets/icon.svg -o assets/icon-only.png
+
+          # 2. Adaptive icon foreground (transparent background, safe-zone coin)
+          node -e '
+            const fs = require("fs");
+            const svg = fs.readFileSync("assets/icon.svg", "utf8")
+              .replace(/<rect width="1024" height="1024" rx="220" fill="#0B0E17" \/>\s*/, "")
+              .replace(/<circle cx="512" cy="512" r="410"[^/]*\/>\s*/, "");
+            fs.writeFileSync("assets/.icon-fg.svg", svg);
+          '
+          rsvg-convert -w 1024 -h 1024 assets/.icon-fg.svg -o assets/icon-foreground.png
+
+          # 3. Adaptive icon solid background (#0B0E17)
+          cat << 'EOF' > assets/.icon-bg.svg
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+            <rect width="1024" height="1024" fill="#0B0E17" />
+          </svg>
+          EOF
+          rsvg-convert -w 1024 -h 1024 assets/.icon-bg.svg -o assets/icon-background.png
+
+          # 4. Splash screen (2732x2732) with centered KoinKuis 3D coin
+          node -e '
+            const fs = require("fs");
+            const inner = fs.readFileSync("assets/.icon-fg.svg", "utf8")
+              .replace(/^<svg[^>]*>/, "")
+              .replace(/<\/svg>\s*$/, "");
+            const splash = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2732 2732">
+              <rect width="2732" height="2732" fill="#0B0E17" />
+              <g transform="translate(854, 854)">${inner}</g>
+            </svg>`;
+            fs.writeFileSync("assets/.splash.svg", splash);
+          '
+          rsvg-convert -w 2732 -h 2732 assets/.splash.svg -o assets/splash.png
+          cp assets/splash.png assets/splash-dark.png
+
+          npx @capacitor/assets generate --android
+          rm -f assets/.icon-fg.svg assets/.icon-bg.svg assets/.splash.svg
+
+      - name: Apply TopOn + Meta + Liftoff SDKs, Version 1.0 & Package ID
+        env:
+          ANDROID_VERSION_CODE: ${{ github.run_number }}
+          TOPON_APP_ID: ${{ secrets.TOPON_APP_ID }}
+          TOPON_APP_KEY: ${{ secrets.TOPON_APP_KEY }}
+          TOPON_REWARDED_ID: ${{ secrets.TOPON_REWARDED_ID }}
+          TOPON_INTERSTITIAL_ID: ${{ secrets.TOPON_INTERSTITIAL_ID }}
+        run: |
+          node scripts/android/setup-android.mjs
+          npx cap sync android
+
+      - name: Restore Release Keystore from Cache (if no Secret provided)
+        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 == '' }}
+        id: keystore-cache
+        uses: actions/cache@v4
+        with:
+          path: android/app/release-keystore.jks
+          key: koinkuis3d-signing-keystore-v1-${{ vars.KEYSTORE_EPOCH || 'default' }}
+
+      - name: Prepare or Auto-Generate Persistent Release Keystore
+        id: prepare-keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS || 'KoinKuis3D#2026' }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS || 'koinkuis3d' }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASS || 'KoinKuis3D#2026' }}
+        run: |
+          KEYSTORE_PATH="android/app/release-keystore.jks"
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$KEYSTORE_PATH"
+            echo "source=secret" >> "$GITHUB_OUTPUT"
+            echo "Restored release keystore from GitHub Secret ANDROID_KEYSTORE_BASE64."
+          elif [ -f "$KEYSTORE_PATH" ]; then
+            echo "source=cache" >> "$GITHUB_OUTPUT"
+            echo "Restored existing release keystore from GitHub Actions cache."
+          else
+            keytool -genkeypair -v \
+              -keystore "$KEYSTORE_PATH" \
+              -storetype PKCS12 \
+              -alias "$KEY_ALIAS" \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -storepass "$KEYSTORE_PASS" \
+              -keypass "$KEY_PASS" \
+              -dname "CN=GecckoCreator, OU=Mobile, O=KoinKuis3D, L=Jakarta, ST=Jakarta, C=ID"
+            echo "source=generated" >> "$GITHUB_OUTPUT"
+            echo "Generated brand-new persistent release keystore."
+          fi
+
+          echo "### Android Release Signing Key Info" >> "$GITHUB_STEP_SUMMARY"
+          keytool -list -v -keystore "$KEYSTORE_PATH" -storepass "$KEYSTORE_PASS" -alias "$KEY_ALIAS" | grep -E "Alias name:|SHA1:|SHA256:" >> "$GITHUB_STEP_SUMMARY" || true
+
+          if [ ! -n "$KEYSTORE_B64" ]; then
+            {
+              echo ""
+              echo "> **Catatan Penting Backup Permanen:** Keystore otomatis disimpan di GitHub Actions Cache agar signature build berikutnya tetap sama."
+              echo "> Jika repo tidak dibuild lebih dari 7 hari, cache GitHub bisa kedaluwarsa. Untuk menjaga kunci permanen selamanya, download artifact \`signing-keystore-backup\` lalu simpan isi \`release-keystore.jks.base64.txt\` ke GitHub Secret bernama \`ANDROID_KEYSTORE_BASE64\`."
+            } >> "$GITHUB_STEP_SUMMARY"
+            base64 -w 0 "$KEYSTORE_PATH" > release-keystore.jks.base64.txt
+            cp "$KEYSTORE_PATH" release-keystore.jks
+          fi
+
+      - name: Upload Signing Keystore Backup (when not using Secret yet)
+        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 == '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: signing-keystore-backup
+          path: |
+            release-keystore.jks
+            release-keystore.jks.base64.txt
+          retention-days: 90
+
+      - name: Cache Gradle packages
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-${{ hashFiles('android/**/*.gradle*', 'android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
+
+      - name: Build Signed Release APK & AAB
+        env:
+          ANDROID_KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS || 'KoinKuis3D#2026' }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS || 'koinkuis3d' }}
+          ANDROID_KEY_PASS: ${{ secrets.ANDROID_KEY_PASS || 'KoinKuis3D#2026' }}
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleRelease bundleRelease --no-daemon
+
+      - name: Prepare Release Output Files
+        run: |
+          mkdir -p release-output
+          cp android/app/build/outputs/apk/release/app-release.apk release-output/KoinKuis3D-v1.0-signed.apk
+          cp android/app/build/outputs/bundle/release/app-release.aab release-output/KoinKuis3D-v1.0-signed.aab
+
+      - name: Upload Signed APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: KoinKuis3D-v1.0-release-apk
+          path: release-output/KoinKuis3D-v1.0-signed.apk
+          retention-days: 30
+
+      - name: Upload Signed AAB Artifact (Play Store)
+        uses: actions/upload-artifact@v4
+        with:
+          name: KoinKuis3D-v1.0-release-aab
+          path: release-output/KoinKuis3D-v1.0-signed.aab
+          retention-days: 30

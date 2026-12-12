@@ -2,6 +2,11 @@ node_modules/
 build/
 dist/
 coverage/
+android/
+release-output/
+assets/*.png
+*.jks
+*.base64.txt
 .DS_Store
 *.log
 .env*

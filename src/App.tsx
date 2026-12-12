@@ -1,4 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  isNativeAndroidAdsAvailable,
+  showInterstitialAd,
+  showRewardedBonusAd,
+} from './ads/topOnBridge';
 import { soundEngine } from './audio/soundEngine';
 import { GameHud } from './components/GameHud';
 import { MissionsModal } from './components/MissionsModal';
@@ -304,6 +309,7 @@ export default function App() {
       setPhase('gameover');
       arenaRef.current?.resetPedestals();
       soundEngine.playVictory();
+      void showInterstitialAd();
     }
   }, [questionIndex, deck.length, settings.questionDurationSec]);
 
@@ -462,6 +468,24 @@ export default function App() {
     soundEngine.playCorrect(3);
   };
 
+  const handleWatchBonusAd = useCallback(async (): Promise<{
+    rewarded: boolean;
+    error?: string;
+  }> => {
+    const res = await showRewardedBonusAd();
+    if (res.rewarded) {
+      const adBonus = 100;
+      setCoinBalance((prev) => prev + adBonus);
+      setLastCoinDelta({ amount: adBonus, key: Date.now() });
+      setProfile((prev) => ({
+        ...prev,
+        totalCoinsEarned: prev.totalCoinsEarned + adBonus,
+      }));
+      soundEngine.playCorrect(3);
+    }
+    return res;
+  }, []);
+
   const handleResetProgress = () => {
     setCoinBalance(100);
     setHistory([]);
@@ -543,6 +567,8 @@ export default function App() {
           mode={phase}
           coinBalance={coinBalance}
           stats={stats}
+          canWatchBonusAd={isNativeAndroidAdsAvailable()}
+          onWatchBonusAd={handleWatchBonusAd}
           onResume={() => setPhase('playing')}
           onRestart={() => startSession(selectedMode, selectedCategory)}
           onOpenWallet={() => setActiveModal('wallet')}

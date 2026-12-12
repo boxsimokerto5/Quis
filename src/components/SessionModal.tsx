@@ -1,4 +1,5 @@
-import { Home, Play, RotateCcw, Trophy, Wallet } from 'lucide-react';
+import { Film, Home, Play, RotateCcw, Trophy, Wallet } from 'lucide-react';
+import { useState } from 'react';
 import { SessionStats } from '../types/game';
 import { CoinIcon } from './BrandSvg';
 
@@ -6,6 +7,8 @@ interface SessionModalProps {
   mode: 'paused' | 'gameover';
   coinBalance: number;
   stats: SessionStats;
+  canWatchBonusAd?: boolean;
+  onWatchBonusAd?: () => Promise<{ rewarded: boolean; error?: string }>;
   onResume: () => void;
   onRestart: () => void;
   onOpenWallet: () => void;
@@ -16,13 +19,33 @@ export function SessionModal({
   mode,
   coinBalance,
   stats,
+  canWatchBonusAd = false,
+  onWatchBonusAd,
   onResume,
   onRestart,
   onOpenWallet,
   onExitToTitle,
 }: SessionModalProps) {
+  const [adLoading, setAdLoading] = useState(false);
+  const [adStatus, setAdStatus] = useState<string | null>(null);
+  const [adClaimed, setAdClaimed] = useState(false);
+
   const accuracy =
     stats.answered > 0 ? Math.round((stats.correct / stats.answered) * 100) : 0;
+
+  const handleBonusAdClick = async () => {
+    if (!onWatchBonusAd || adLoading || adClaimed) return;
+    setAdLoading(true);
+    setAdStatus(null);
+    const result = await onWatchBonusAd();
+    setAdLoading(false);
+    if (result.rewarded) {
+      setAdClaimed(true);
+      setAdStatus('+100 Koin bonus berhasil ditambahkan!');
+    } else if (result.error) {
+      setAdStatus(result.error);
+    }
+  };
 
   return (
     <div
@@ -86,6 +109,27 @@ export function SessionModal({
             {coinBalance.toLocaleString('id-ID')} Koin
           </span>
         </div>
+
+        {canWatchBonusAd && onWatchBonusAd && (
+          <div className="mt-3">
+            <button
+              type="button"
+              disabled={adLoading || adClaimed}
+              onClick={handleBonusAdClick}
+              className="flex w-full items-center justify-center gap-2 rounded-xl border border-emerald-400/40 bg-emerald-500/15 py-2.5 text-sm font-semibold text-emerald-300 hover:bg-emerald-500/25 disabled:opacity-50 cursor-pointer"
+            >
+              <Film className="w-4 h-4" />
+              {adClaimed
+                ? 'Bonus Iklan Diklaim (+100 Koin)'
+                : adLoading
+                  ? 'Memuat Iklan...'
+                  : 'Tonton Iklan Video (+100 Koin)'}
+            </button>
+            {adStatus && (
+              <p className="mt-1.5 text-center text-[11px] text-slate-300">{adStatus}</p>
+            )}
+          </div>
+        )}
 
         {/* Actions */}
         <div className="mt-5 flex flex-col gap-2.5">
