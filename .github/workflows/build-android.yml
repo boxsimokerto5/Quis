@@ -37,15 +37,15 @@ jobs:
       - name: Install dependencies & build web bundle
         run: |
           if [ -f package-lock.json ]; then
-            npm ci
+            npm ci --legacy-peer-deps
           else
-            npm install --no-audit --no-fund
+            npm install --legacy-peer-deps --no-audit --no-fund
           fi
           npm run build
 
       - name: Install Capacitor CLI, Android & Assets Generator (CI only)
         run: |
-          npm install --no-save --no-audit --no-fund @capacitor/core@7.1.0 @capacitor/cli@7.1.0 @capacitor/android@7.1.0 @capacitor/assets@3.0.5
+          npm install --no-save --legacy-peer-deps --no-audit --no-fund @capacitor/core@7.1.0 @capacitor/cli@7.1.0 @capacitor/android@7.1.0 @capacitor/assets@3.0.5
 
       - name: Initialize Capacitor Android project
         run: |
