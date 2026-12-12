@@ -99,12 +99,345 @@ jobs:
       - name: Apply TopOn + Meta + Liftoff SDKs, Version 1.0 & Package ID
         env:
           ANDROID_VERSION_CODE: ${{ github.run_number }}
-          TOPON_APP_ID: ${{ secrets.TOPON_APP_ID }}
-          TOPON_APP_KEY: ${{ secrets.TOPON_APP_KEY }}
-          TOPON_REWARDED_ID: ${{ secrets.TOPON_REWARDED_ID }}
-          TOPON_INTERSTITIAL_ID: ${{ secrets.TOPON_INTERSTITIAL_ID }}
+          TOPON_APP_ID: ${{ secrets.TOPON_APP_ID || 'h6b1dd54d4731f' }}
+          TOPON_APP_KEY: ${{ secrets.TOPON_APP_KEY || 'aaf9fa1805eeb085b8f3158dd01214fa4' }}
+          TOPON_REWARDED_ID: ${{ secrets.TOPON_REWARDED_ID || 'n6b1dd6245cb14' }}
+          TOPON_INTERSTITIAL_ID: ${{ secrets.TOPON_INTERSTITIAL_ID || 'n6b1dd5e80f32f' }}
         run: |
-          node scripts/android/setup-android.mjs
+          node -e '
+            const fs = require("fs");
+            const path = require("path");
+
+            const rootDir = process.cwd();
+            const androidDir = path.join(rootDir, "android");
+            const appDir = path.join(androidDir, "app");
+
+            const APP_ID = "koinkuis3d.gecckocreator";
+            const VERSION_NAME = "1.0";
+            const VERSION_CODE = Number(process.env.ANDROID_VERSION_CODE || "1");
+
+            const TOPON_APP_ID = process.env.TOPON_APP_ID || "h6b1dd54d4731f";
+            const TOPON_APP_KEY = process.env.TOPON_APP_KEY || "aaf9fa1805eeb085b8f3158dd01214fa4";
+            const TOPON_REWARDED_ID = process.env.TOPON_REWARDED_ID || "n6b1dd6245cb14";
+            const TOPON_INTERSTITIAL_ID = process.env.TOPON_INTERSTITIAL_ID || "n6b1dd5e80f32f";
+
+            // 1. Add TopOn Overseas Maven repository to android/build.gradle
+            const rootGradlePath = path.join(androidDir, "build.gradle");
+            let rootGradle = fs.readFileSync(rootGradlePath, "utf8");
+            const toponRepoLine = "        maven { url \"https://jfrog.anythinktech.com/artifactory/overseas_sdk\" }";
+            if (!rootGradle.includes("jfrog.anythinktech.com/artifactory/overseas_sdk")) {
+              rootGradle = rootGradle.replace(
+                /allprojects\s*\{\s*repositories\s*\{/,
+                `allprojects {\n    repositories {\n${toponRepoLine}`
+              );
+              fs.writeFileSync(rootGradlePath, rootGradle, "utf8");
+            }
+
+            // 2. Ensure minSdkVersion >= 23 in android/variables.gradle
+            const variablesGradlePath = path.join(androidDir, "variables.gradle");
+            if (fs.existsSync(variablesGradlePath)) {
+              let varsGradle = fs.readFileSync(variablesGradlePath, "utf8");
+              varsGradle = varsGradle.replace(/minSdkVersion\s*=\s*(\d+)/, (match, v) => {
+                return Number(v) < 23 ? "minSdkVersion = 23" : match;
+              });
+              fs.writeFileSync(variablesGradlePath, varsGradle, "utf8");
+            }
+
+            // 3. Patch android/app/build.gradle
+            const appGradlePath = path.join(appDir, "build.gradle");
+            let appGradle = fs.readFileSync(appGradlePath, "utf8");
+            appGradle = appGradle.replace(/versionCode\s+\d+/, `versionCode ${VERSION_CODE}`);
+            appGradle = appGradle.replace(/versionName\s+"[^"]+"/, `versionName "${VERSION_NAME}"`);
+            appGradle = appGradle.replace(/applicationId\s+"[^"]+"/, `applicationId "${APP_ID}"`);
+
+            if (!appGradle.includes("signingConfigs")) {
+              const signingBlock = [
+                "signingConfigs {",
+                "        release {",
+                "            def ksFile = file(\"release-keystore.jks\")",
+                "            if (ksFile.exists()) {",
+                "                storeFile ksFile",
+                "                storePassword System.getenv(\"ANDROID_KEYSTORE_PASS\") ?: \"KoinKuis3D#2026\"",
+                "                keyAlias System.getenv(\"ANDROID_KEY_ALIAS\") ?: \"koinkuis3d\"",
+                "                keyPassword System.getenv(\"ANDROID_KEY_PASS\") ?: \"KoinKuis3D#2026\"",
+                "            }",
+                "        }",
+                "    }",
+                "    buildTypes {"
+              ].join("\n");
+              appGradle = appGradle.replace(/\bbuildTypes\s*\{/, signingBlock);
+            }
+
+            if (!appGradle.includes("signingConfig signingConfigs.release")) {
+              appGradle = appGradle.replace(
+                /\brelease\s*\{/,
+                "release {\n            signingConfig signingConfigs.release"
+              );
+            }
+
+            const toponDependencies = [
+              "",
+              "    // TopOn (AnyThink) Overseas SDK + Meta (Facebook) & Liftoff (Vungle) Adapters",
+              "    implementation \"com.anythink.sdk:core:6.5.05\"",
+              "    implementation \"com.anythink.sdk:rewardedvideo:6.5.05\"",
+              "    implementation \"com.anythink.sdk:interstitial:6.5.05\"",
+              "    implementation \"com.anythink.sdk:banner:6.5.05\"",
+              "    implementation \"com.anythink.sdk:adapter-facebook:6.5.11\"",
+              "    implementation \"com.facebook.android:audience-network-sdk:6.18.0\"",
+              "    implementation \"com.anythink.sdk:adapter-vungle:6.5.36.4\"",
+              "    implementation \"com.vungle:vungle-ads:7.4.3\"",
+              "    implementation \"com.google.android.gms:play-services-ads-identifier:18.1.0\"",
+              ""
+            ].join("\n");
+
+            if (!appGradle.includes("com.anythink.sdk:core")) {
+              appGradle = appGradle.replace(/\bdependencies\s*\{/, `dependencies {${toponDependencies}`);
+            }
+            fs.writeFileSync(appGradlePath, appGradle, "utf8");
+
+            // 4. Patch strings.xml
+            const stringsPath = path.join(appDir, "src/main/res/values/strings.xml");
+            let stringsXml = fs.readFileSync(stringsPath, "utf8");
+            const addOrReplaceString = (xml, name, value) => {
+              const regex = new RegExp(`<string name="${name}">[^<]*</string>`);
+              const tag = `<string name="${name}">${value}</string>`;
+              if (regex.test(xml)) return xml.replace(regex, tag);
+              return xml.replace("</resources>", `    ${tag}\n</resources>`);
+            };
+            stringsXml = addOrReplaceString(stringsXml, "app_name", "KoinKuis 3D");
+            stringsXml = addOrReplaceString(stringsXml, "title_activity_main", "KoinKuis 3D");
+            stringsXml = addOrReplaceString(stringsXml, "package_name", APP_ID);
+            stringsXml = addOrReplaceString(stringsXml, "custom_url_scheme", APP_ID);
+            stringsXml = addOrReplaceString(stringsXml, "topon_app_id", TOPON_APP_ID);
+            stringsXml = addOrReplaceString(stringsXml, "topon_app_key", TOPON_APP_KEY);
+            stringsXml = addOrReplaceString(stringsXml, "topon_rewarded_id", TOPON_REWARDED_ID);
+            stringsXml = addOrReplaceString(stringsXml, "topon_interstitial_id", TOPON_INTERSTITIAL_ID);
+            fs.writeFileSync(stringsPath, stringsXml, "utf8");
+
+            // 5. Patch AndroidManifest.xml
+            const manifestPath = path.join(appDir, "src/main/AndroidManifest.xml");
+            let manifest = fs.readFileSync(manifestPath, "utf8");
+            const perms = [
+              "<uses-permission android:name=\"android.permission.INTERNET\" />",
+              "<uses-permission android:name=\"android.permission.ACCESS_NETWORK_STATE\" />",
+              "<uses-permission android:name=\"com.google.android.gms.permission.AD_ID\" />"
+            ];
+            for (const perm of perms) {
+              const nameMatch = perm.match(/android:name="([^"]+)"/)?.[1];
+              if (nameMatch && !manifest.includes(nameMatch)) {
+                manifest = manifest.replace("<application", `${perm}\n    <application`);
+              }
+            }
+            fs.writeFileSync(manifestPath, manifest, "utf8");
+
+            // 6. Write TopOnPlugin.java and register in MainActivity.java
+            const pkgPath = path.join(appDir, "src/main/java", ...APP_ID.split("."));
+            fs.mkdirSync(pkgPath, { recursive: true });
+            const topOnPluginJava = `package koinkuis3d.gecckocreator;
+
+import android.app.Activity;
+import android.util.Log;
+import com.anythink.core.api.ATAdInfo;
+import com.anythink.core.api.ATSDK;
+import com.anythink.core.api.AdError;
+import com.anythink.interstitial.api.ATInterstitial;
+import com.anythink.interstitial.api.ATInterstitialListener;
+import com.anythink.rewardvideo.api.ATRewardVideoAd;
+import com.anythink.rewardvideo.api.ATRewardVideoListener;
+import com.getcapacitor.JSObject;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+@CapacitorPlugin(name = "TopOnAds")
+public class TopOnPlugin extends Plugin {
+
+    private static final String TAG = "TopOnPlugin";
+    private ATRewardVideoAd rewardVideoAd;
+    private ATInterstitial interstitialAd;
+    private boolean initialized = false;
+
+    private void ensureInit() {
+        if (initialized) return;
+        Activity activity = getActivity();
+        if (activity == null) return;
+
+        String appId = getContext().getString(R.string.topon_app_id);
+        String appKey = getContext().getString(R.string.topon_app_key);
+
+        if (
+            appId == null || appId.trim().isEmpty() || appId.startsWith("REPLACE_") ||
+            appKey == null || appKey.trim().isEmpty() || appKey.startsWith("REPLACE_")
+        ) {
+            Log.w(TAG, "TopOn APP_ID / APP_KEY not configured yet");
+            return;
+        }
+
+        ATSDK.init(getContext().getApplicationContext(), appId, appKey);
+        initialized = true;
+
+        String rewardPlacement = getContext().getString(R.string.topon_rewarded_id);
+        if (rewardPlacement != null && !rewardPlacement.trim().isEmpty() && !rewardPlacement.startsWith("REPLACE_")) {
+            rewardVideoAd = new ATRewardVideoAd(activity, rewardPlacement);
+            rewardVideoAd.load();
+        }
+
+        String interPlacement = getContext().getString(R.string.topon_interstitial_id);
+        if (interPlacement != null && !interPlacement.trim().isEmpty() && !interPlacement.startsWith("REPLACE_")) {
+            interstitialAd = new ATInterstitial(activity, interPlacement);
+            interstitialAd.load();
+        }
+    }
+
+    @Override
+    public void load() {
+        super.load();
+        Activity activity = getActivity();
+        if (activity != null) {
+            activity.runOnUiThread(this::ensureInit);
+        }
+    }
+
+    @PluginMethod
+    public void isReady(PluginCall call) {
+        Activity activity = getActivity();
+        if (activity == null) {
+            JSObject ret = new JSObject();
+            ret.put("initialized", false);
+            ret.put("rewardedReady", false);
+            ret.put("interstitialReady", false);
+            call.resolve(ret);
+            return;
+        }
+        activity.runOnUiThread(() -> {
+            ensureInit();
+            JSObject ret = new JSObject();
+            ret.put("initialized", initialized);
+            ret.put("rewardedReady", rewardVideoAd != null && rewardVideoAd.isAdReady());
+            ret.put("interstitialReady", interstitialAd != null && interstitialAd.isAdReady());
+            call.resolve(ret);
+        });
+    }
+
+    @PluginMethod
+    public void showRewardedAd(PluginCall call) {
+        Activity activity = getActivity();
+        if (activity == null) {
+            call.reject("Activity tidak tersedia");
+            return;
+        }
+        activity.runOnUiThread(() -> {
+            ensureInit();
+            if (rewardVideoAd == null) {
+                call.reject("TopOn APP_KEY / Rewarded placement belum dikonfigurasi");
+                return;
+            }
+            if (!rewardVideoAd.isAdReady()) {
+                rewardVideoAd.load();
+                call.reject("Iklan sedang disiapkan, coba sebentar lagi");
+                return;
+            }
+            final AtomicBoolean settled = new AtomicBoolean(false);
+            final AtomicBoolean earned = new AtomicBoolean(false);
+            rewardVideoAd.setAdListener(new ATRewardVideoListener() {
+                @Override public void onRewardedVideoAdLoaded() {}
+                @Override public void onRewardedVideoAdFailed(AdError error) {}
+                @Override public void onRewardedVideoAdPlayStart(ATAdInfo adInfo) {}
+                @Override public void onRewardedVideoAdPlayEnd(ATAdInfo adInfo) {}
+                @Override public void onRewardedVideoAdPlayFailed(AdError error, ATAdInfo adInfo) {
+                    if (settled.compareAndSet(false, true)) {
+                        call.reject(error != null ? error.getDesc() : "Gagal memutar iklan");
+                    }
+                }
+                @Override public void onReward(ATAdInfo adInfo) { earned.set(true); }
+                @Override public void onRewardedVideoAdPlayClicked(ATAdInfo adInfo) {}
+                @Override public void onRewardedVideoAdClosed(ATAdInfo adInfo) {
+                    rewardVideoAd.load();
+                    if (settled.compareAndSet(false, true)) {
+                        JSObject ret = new JSObject();
+                        ret.put("rewarded", earned.get());
+                        call.resolve(ret);
+                    }
+                }
+            });
+            rewardVideoAd.show(activity);
+        });
+    }
+
+    @PluginMethod
+    public void showInterstitialAd(PluginCall call) {
+        Activity activity = getActivity();
+        if (activity == null) {
+            call.resolve(new JSObject().put("shown", false));
+            return;
+        }
+        activity.runOnUiThread(() -> {
+            ensureInit();
+            if (interstitialAd != null && interstitialAd.isAdReady()) {
+                final AtomicBoolean settled = new AtomicBoolean(false);
+                interstitialAd.setAdListener(new ATInterstitialListener() {
+                    @Override public void onInterstitialAdLoaded() {}
+                    @Override public void onInterstitialAdLoadFail(AdError error) {}
+                    @Override public void onInterstitialAdClicked(ATAdInfo adInfo) {}
+                    @Override public void onInterstitialAdShow(ATAdInfo adInfo) {}
+                    @Override public void onInterstitialAdClose(ATAdInfo adInfo) {
+                        interstitialAd.load();
+                        if (settled.compareAndSet(false, true)) {
+                            call.resolve(new JSObject().put("shown", true));
+                        }
+                    }
+                    @Override public void onInterstitialAdVideoStart(ATAdInfo adInfo) {}
+                    @Override public void onInterstitialAdVideoEnd(ATAdInfo adInfo) {}
+                    @Override public void onInterstitialAdVideoError(AdError error) {
+                        if (settled.compareAndSet(false, true)) {
+                            call.resolve(new JSObject().put("shown", false));
+                        }
+                    }
+                });
+                interstitialAd.show(activity);
+            } else {
+                if (interstitialAd != null) interstitialAd.load();
+                call.resolve(new JSObject().put("shown", false));
+            }
+        });
+    }
+}
+`;
+            fs.writeFileSync(path.join(pkgPath, "TopOnPlugin.java"), topOnPluginJava, "utf8");
+
+            const mainActivityJava = path.join(pkgPath, "MainActivity.java");
+            if (fs.existsSync(mainActivityJava)) {
+              let javaSrc = fs.readFileSync(mainActivityJava, "utf8");
+              if (!javaSrc.includes("TopOnPlugin")) {
+                javaSrc = javaSrc.replace(
+                  /public class MainActivity extends BridgeActivity\s*\{\s*\}/,
+                  `import android.os.Bundle;\n\npublic class MainActivity extends BridgeActivity {\n    @Override\n    public void onCreate(Bundle savedInstanceState) {\n        registerPlugin(TopOnPlugin.class);\n        super.onCreate(savedInstanceState);\n    }\n}`
+                );
+                fs.writeFileSync(mainActivityJava, javaSrc, "utf8");
+              }
+            }
+
+            // 7. Add ProGuard keep rules
+            const proguardPath = path.join(appDir, "proguard-rules.pro");
+            const proguardRules = [
+              "",
+              "-keep class com.anythink.** { *; }",
+              "-dontwarn com.anythink.**",
+              "-keep class com.facebook.ads.** { *; }",
+              "-dontwarn com.facebook.ads.**",
+              "-keep class com.vungle.** { *; }",
+              "-dontwarn com.vungle.**",
+              "-keep class koinkuis3d.gecckocreator.TopOnPlugin { *; }",
+              ""
+            ].join("\n");
+            const existingProguard = fs.existsSync(proguardPath) ? fs.readFileSync(proguardPath, "utf8") : "";
+            if (!existingProguard.includes("com.anythink.**")) {
+              fs.writeFileSync(proguardPath, existingProguard + proguardRules, "utf8");
+            }
+            console.log("Android Capacitor + TopOn + Meta + Liftoff setup completed successfully.");
+          '
           npx cap sync android
 
       - name: Check signing keystore secret availability
