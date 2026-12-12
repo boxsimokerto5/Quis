@@ -65,11 +65,12 @@ jobs:
           rsvg-convert -w 1024 -h 1024 assets/.icon-fg.svg -o assets/icon-foreground.png
 
           # 3. Adaptive icon solid background (#0B0E17)
-          cat << 'EOF' > assets/.icon-bg.svg
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
-            <rect width="1024" height="1024" fill="#0B0E17" />
-          </svg>
-          EOF
+          node -e '
+            require("fs").writeFileSync(
+              "assets/.icon-bg.svg",
+              "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 1024 1024\"><rect width=\"1024\" height=\"1024\" fill=\"#0B0E17\" /></svg>"
+            );
+          '
           rsvg-convert -w 1024 -h 1024 assets/.icon-bg.svg -o assets/icon-background.png
 
           # 4. Splash screen (2732x2732) with centered KoinKuis 3D coin
@@ -101,8 +102,19 @@ jobs:
           node scripts/android/setup-android.mjs
           npx cap sync android
 
+      - name: Check signing keystore secret availability
+        id: check-secret
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "has_secret=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_secret=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Restore Release Keystore from Cache (if no Secret provided)
-        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 == '' }}
+        if: steps.check-secret.outputs.has_secret != 'true'
         id: keystore-cache
         uses: actions/cache@v4
         with:
@@ -143,7 +155,7 @@ jobs:
           echo "### Android Release Signing Key Info" >> "$GITHUB_STEP_SUMMARY"
           keytool -list -v -keystore "$KEYSTORE_PATH" -storepass "$KEYSTORE_PASS" -alias "$KEY_ALIAS" | grep -E "Alias name:|SHA1:|SHA256:" >> "$GITHUB_STEP_SUMMARY" || true
 
-          if [ ! -n "$KEYSTORE_B64" ]; then
+          if [ -z "$KEYSTORE_B64" ]; then
             {
               echo ""
               echo "> **Catatan Penting Backup Permanen:** Keystore otomatis disimpan di GitHub Actions Cache agar signature build berikutnya tetap sama."
@@ -154,7 +166,7 @@ jobs:
           fi
 
       - name: Upload Signing Keystore Backup (when not using Secret yet)
-        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 == '' }}
+        if: steps.check-secret.outputs.has_secret != 'true'
         uses: actions/upload-artifact@v4
         with:
           name: signing-keystore-backup
