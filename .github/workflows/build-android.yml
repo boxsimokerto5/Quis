@@ -150,6 +150,16 @@ jobs:
             appGradle = appGradle.replace(/versionName\s+"[^"]+"/, `versionName "${VERSION_NAME}"`);
             appGradle = appGradle.replace(/applicationId\s+"[^"]+"/, `applicationId "${APP_ID}"`);
 
+            const btIdx = appGradle.search(/\bbuildTypes\s*\{/);
+            if (btIdx !== -1 && !appGradle.includes("signingConfig signingConfigs.release")) {
+              appGradle =
+                appGradle.slice(0, btIdx) +
+                appGradle.slice(btIdx).replace(
+                  /\brelease\s*\{/,
+                  "release {\n            signingConfig signingConfigs.release"
+                );
+            }
+
             if (!appGradle.includes("signingConfigs")) {
               const signingBlock = [
                 "signingConfigs {",
@@ -166,13 +176,6 @@ jobs:
                 "    buildTypes {"
               ].join("\n");
               appGradle = appGradle.replace(/\bbuildTypes\s*\{/, signingBlock);
-            }
-
-            if (!appGradle.includes("signingConfig signingConfigs.release")) {
-              appGradle = appGradle.replace(
-                /\brelease\s*\{/,
-                "release {\n            signingConfig signingConfigs.release"
-              );
             }
 
             const toponDependencies = [
