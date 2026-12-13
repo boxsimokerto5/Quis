@@ -573,6 +573,7 @@ export default function App() {
           onRestart={() => startSession(selectedMode, selectedCategory)}
           onOpenWallet={() => setActiveModal('wallet')}
           onExitToTitle={() => {
+            void showInterstitialAd();
             setPhase('title');
             arenaRef.current?.resetPedestals();
           }}
@@ -584,6 +585,8 @@ export default function App() {
         <WalletModal
           coinBalance={coinBalance}
           history={history}
+          requireAdOnRedeem={isNativeAndroidAdsAvailable()}
+          onWatchRewardedAd={showRewardedBonusAd}
           onRedeem={handleRedeem}
           onClose={() => setActiveModal('none')}
         />

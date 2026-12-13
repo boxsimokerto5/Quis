@@ -3,6 +3,8 @@ interface TopOnPluginInterface {
     initialized: boolean;
     rewardedReady: boolean;
     interstitialReady: boolean;
+    lastRewardError?: string;
+    lastInterstitialError?: string;
   }>;
   showRewardedAd(): Promise<{ rewarded: boolean }>;
   showInterstitialAd(): Promise<{ shown: boolean }>;
@@ -17,6 +19,9 @@ interface CapacitorWindow extends Window {
     };
   };
 }
+
+let lastInterstitialShownAt = 0;
+const INTERSTITIAL_COOLDOWN_MS = 12000;
 
 function getTopOnPlugin(): TopOnPluginInterface | null {
   if (typeof window === 'undefined') return null;
@@ -57,9 +62,19 @@ export async function showRewardedBonusAd(): Promise<{
 export async function showInterstitialAd(): Promise<boolean> {
   const plugin = getTopOnPlugin();
   if (!plugin) return false;
+
+  const now = Date.now();
+  if (now - lastInterstitialShownAt < INTERSTITIAL_COOLDOWN_MS) {
+    return false;
+  }
+
   try {
     const res = await plugin.showInterstitialAd();
-    return Boolean(res?.shown);
+    if (res?.shown) {
+      lastInterstitialShownAt = Date.now();
+      return true;
+    }
+    return false;
   } catch {
     return false;
   }

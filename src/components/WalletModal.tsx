@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { CheckCircle2, History, X } from 'lucide-react';
+import { CheckCircle2, Film, History, X } from 'lucide-react';
 import { EWalletProvider, ExchangeTier, RedemptionRecord } from '../types/game';
 import { CoinIcon, WalletProviderLogo } from './BrandSvg';
 
@@ -19,6 +19,8 @@ const PROVIDERS: { id: EWalletProvider; name: string; accent: string }[] = [
 interface WalletModalProps {
   coinBalance: number;
   history: RedemptionRecord[];
+  requireAdOnRedeem?: boolean;
+  onWatchRewardedAd?: () => Promise<{ rewarded: boolean; error?: string }>;
   onRedeem: (
     provider: EWalletProvider,
     phoneNumber: string,
@@ -27,21 +29,31 @@ interface WalletModalProps {
   onClose: () => void;
 }
 
-export function WalletModal({ coinBalance, history, onRedeem, onClose }: WalletModalProps) {
+export function WalletModal({
+  coinBalance,
+  history,
+  requireAdOnRedeem = false,
+  onWatchRewardedAd,
+  onRedeem,
+  onClose,
+}: WalletModalProps) {
   const [tab, setTab] = useState<'redeem' | 'history'>('redeem');
   const [provider, setProvider] = useState<EWalletProvider>('gopay');
   const [selectedTier, setSelectedTier] = useState<ExchangeTier>(EXCHANGE_TIERS[0]);
   const [phone, setPhone] = useState('081234567890');
   const [errorMsg, setErrorMsg] = useState('');
+  const [adLoading, setAdLoading] = useState(false);
   const [receipt, setReceipt] = useState<RedemptionRecord | null>(null);
 
   const cleanPhone = phone.replace(/\D/g, '');
   const isPhoneValid = /^08\d{8,11}$/.test(cleanPhone);
   const canAfford = coinBalance >= selectedTier.coins;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (adLoading) return;
     setErrorMsg('');
+
     if (!isPhoneValid) {
       setErrorMsg('Masukkan nomor HP Indonesia yang valid (diawali 08, 10–13 digit).');
       return;
@@ -49,6 +61,20 @@ export function WalletModal({ coinBalance, history, onRedeem, onClose }: WalletM
     if (!canAfford) {
       setErrorMsg(`Saldo koin belum cukup. Dibutuhkan ${selectedTier.coins.toLocaleString('id-ID')} Koin.`);
       return;
+    }
+
+    if (requireAdOnRedeem && onWatchRewardedAd) {
+      setAdLoading(true);
+      const adResult = await onWatchRewardedAd();
+      setAdLoading(false);
+
+      if (!adResult.rewarded) {
+        setErrorMsg(
+          adResult.error ||
+            'Tonton iklan video sampai selesai untuk memverifikasi penarikan saldo.'
+        );
+        return;
+      }
     }
 
     const record = onRedeem(provider, cleanPhone, selectedTier);
@@ -64,7 +90,7 @@ export function WalletModal({ coinBalance, history, onRedeem, onClose }: WalletM
       aria-modal="true"
       aria-label="Dompet & Penukaran Koin"
     >
-      <div className="w-full max-w-lg rounded-2xl border border-white/12 bg-[#111626] text-slate-100 shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+      <div className="w-full max-w-lg rounded-2xl border border-white/12 bg-[#111626] text-slate-100 shadow-2xl overflow-hidden flex flex-col max-h-[90dvh]">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
           <div className="flex items-center gap-3">
@@ -263,6 +289,13 @@ export function WalletModal({ coinBalance, history, onRedeem, onClose }: WalletM
                   />
                 </div>
 
+                {requireAdOnRedeem && (
+                  <div className="flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2.5 text-xs text-emerald-200">
+                    <Film className="w-4 h-4 shrink-0 text-emerald-400" />
+                    <span>Tonton 1 iklan video singkat untuk memproses penarikan saldo.</span>
+                  </div>
+                )}
+
                 {errorMsg && (
                   <div className="rounded-xl border border-rose-500/35 bg-rose-950/40 px-3.5 py-2.5 text-xs text-rose-300">
                     {errorMsg}
@@ -271,12 +304,16 @@ export function WalletModal({ coinBalance, history, onRedeem, onClose }: WalletM
 
                 <button
                   type="submit"
-                  disabled={!canAfford}
-                  className="w-full rounded-xl bg-amber-500 py-3 font-display text-sm font-bold text-slate-950 transition-colors hover:bg-amber-400 disabled:bg-slate-700 disabled:text-slate-400 cursor-pointer disabled:cursor-not-allowed"
+                  disabled={!canAfford || adLoading}
+                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-amber-500 py-3 font-display text-sm font-bold text-slate-950 transition-colors hover:bg-amber-400 disabled:bg-slate-700 disabled:text-slate-400 cursor-pointer disabled:cursor-not-allowed"
                 >
-                  {canAfford
-                    ? `Tukar ${selectedTier.coins.toLocaleString('id-ID')} Koin → ${selectedTier.label}`
-                    : `Kurang ${(selectedTier.coins - coinBalance).toLocaleString('id-ID')} Koin Lagi`}
+                  {adLoading
+                    ? 'Menyiapkan Iklan Video...'
+                    : canAfford
+                      ? requireAdOnRedeem
+                        ? `Tonton Iklan & Tarik ${selectedTier.label}`
+                        : `Tukar ${selectedTier.coins.toLocaleString('id-ID')} Koin → ${selectedTier.label}`
+                      : `Kurang ${(selectedTier.coins - coinBalance).toLocaleString('id-ID')} Koin Lagi`}
                 </button>
               </form>
             )
