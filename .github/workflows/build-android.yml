@@ -150,19 +150,16 @@ jobs:
             appGradle = appGradle.replace(/versionName\s+"[^"]+"/, `versionName "${VERSION_NAME}"`);
             appGradle = appGradle.replace(/applicationId\s+"[^"]+"/, `applicationId "${APP_ID}"`);
 
-            const btIdx = appGradle.search(/\bbuildTypes\s*\{/);
-            if (btIdx !== -1 && !appGradle.includes("signingConfig signingConfigs.release")) {
-              appGradle =
-                appGradle.slice(0, btIdx) +
-                appGradle.slice(btIdx).replace(
-                  /\brelease\s*\{/,
-                  "release {\n            signingConfig signingConfigs.release"
-                );
-            }
-
-            if (!appGradle.includes("signingConfigs")) {
-              const signingBlock = [
-                "signingConfigs {",
+            if (!appGradle.includes("release-keystore.jks")) {
+              const signingAndAdsGradle = [
+                "",
+                "android {",
+                "    defaultConfig {",
+                `        applicationId "${APP_ID}"`,
+                `        versionCode ${VERSION_CODE}`,
+                `        versionName "${VERSION_NAME}"`,
+                "    }",
+                "    signingConfigs {",
                 "        release {",
                 "            def ksFile = file(\"release-keystore.jks\")",
                 "            if (ksFile.exists()) {",
@@ -173,28 +170,28 @@ jobs:
                 "            }",
                 "        }",
                 "    }",
-                "    buildTypes {"
+                "    buildTypes {",
+                "        release {",
+                "            signingConfig signingConfigs.release",
+                "        }",
+                "    }",
+                "}",
+                "",
+                "dependencies {",
+                "    // TopOn (AnyThink) Overseas SDK + Meta (Facebook) & Liftoff (Vungle) Adapters",
+                "    implementation \"com.anythink.sdk:core:6.5.05\"",
+                "    implementation \"com.anythink.sdk:rewardedvideo:6.5.05\"",
+                "    implementation \"com.anythink.sdk:interstitial:6.5.05\"",
+                "    implementation \"com.anythink.sdk:banner:6.5.05\"",
+                "    implementation \"com.anythink.sdk:adapter-facebook:6.5.11\"",
+                "    implementation \"com.facebook.android:audience-network-sdk:6.18.0\"",
+                "    implementation \"com.anythink.sdk:adapter-vungle:6.5.36.4\"",
+                "    implementation \"com.vungle:vungle-ads:7.4.3\"",
+                "    implementation \"com.google.android.gms:play-services-ads-identifier:18.1.0\"",
+                "}",
+                ""
               ].join("\n");
-              appGradle = appGradle.replace(/\bbuildTypes\s*\{/, signingBlock);
-            }
-
-            const toponDependencies = [
-              "",
-              "    // TopOn (AnyThink) Overseas SDK + Meta (Facebook) & Liftoff (Vungle) Adapters",
-              "    implementation \"com.anythink.sdk:core:6.5.05\"",
-              "    implementation \"com.anythink.sdk:rewardedvideo:6.5.05\"",
-              "    implementation \"com.anythink.sdk:interstitial:6.5.05\"",
-              "    implementation \"com.anythink.sdk:banner:6.5.05\"",
-              "    implementation \"com.anythink.sdk:adapter-facebook:6.5.11\"",
-              "    implementation \"com.facebook.android:audience-network-sdk:6.18.0\"",
-              "    implementation \"com.anythink.sdk:adapter-vungle:6.5.36.4\"",
-              "    implementation \"com.vungle:vungle-ads:7.4.3\"",
-              "    implementation \"com.google.android.gms:play-services-ads-identifier:18.1.0\"",
-              ""
-            ].join("\n");
-
-            if (!appGradle.includes("com.anythink.sdk:core")) {
-              appGradle = appGradle.replace(/\bdependencies\s*\{/, `dependencies {${toponDependencies}`);
+              appGradle = appGradle + signingAndAdsGradle;
             }
             fs.writeFileSync(appGradlePath, appGradle, "utf8");
 
