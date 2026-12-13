@@ -233,178 +233,179 @@ jobs:
             // 6. Write TopOnPlugin.java and register in MainActivity.java
             const pkgPath = path.join(appDir, "src/main/java", ...APP_ID.split("."));
             fs.mkdirSync(pkgPath, { recursive: true });
-            const topOnPluginJava = `package koinkuis3d.gecckocreator;
-
-import android.app.Activity;
-import android.util.Log;
-import com.anythink.core.api.ATAdInfo;
-import com.anythink.core.api.ATSDK;
-import com.anythink.core.api.AdError;
-import com.anythink.interstitial.api.ATInterstitial;
-import com.anythink.interstitial.api.ATInterstitialListener;
-import com.anythink.rewardvideo.api.ATRewardVideoAd;
-import com.anythink.rewardvideo.api.ATRewardVideoListener;
-import com.getcapacitor.JSObject;
-import com.getcapacitor.Plugin;
-import com.getcapacitor.PluginCall;
-import com.getcapacitor.PluginMethod;
-import com.getcapacitor.annotation.CapacitorPlugin;
-import java.util.concurrent.atomic.AtomicBoolean;
-
-@CapacitorPlugin(name = "TopOnAds")
-public class TopOnPlugin extends Plugin {
-
-    private static final String TAG = "TopOnPlugin";
-    private ATRewardVideoAd rewardVideoAd;
-    private ATInterstitial interstitialAd;
-    private boolean initialized = false;
-
-    private void ensureInit() {
-        if (initialized) return;
-        Activity activity = getActivity();
-        if (activity == null) return;
-
-        String appId = getContext().getString(R.string.topon_app_id);
-        String appKey = getContext().getString(R.string.topon_app_key);
-
-        if (
-            appId == null || appId.trim().isEmpty() || appId.startsWith("REPLACE_") ||
-            appKey == null || appKey.trim().isEmpty() || appKey.startsWith("REPLACE_")
-        ) {
-            Log.w(TAG, "TopOn APP_ID / APP_KEY not configured yet");
-            return;
-        }
-
-        ATSDK.init(getContext().getApplicationContext(), appId, appKey);
-        initialized = true;
-
-        String rewardPlacement = getContext().getString(R.string.topon_rewarded_id);
-        if (rewardPlacement != null && !rewardPlacement.trim().isEmpty() && !rewardPlacement.startsWith("REPLACE_")) {
-            rewardVideoAd = new ATRewardVideoAd(activity, rewardPlacement);
-            rewardVideoAd.load();
-        }
-
-        String interPlacement = getContext().getString(R.string.topon_interstitial_id);
-        if (interPlacement != null && !interPlacement.trim().isEmpty() && !interPlacement.startsWith("REPLACE_")) {
-            interstitialAd = new ATInterstitial(activity, interPlacement);
-            interstitialAd.load();
-        }
-    }
-
-    @Override
-    public void load() {
-        super.load();
-        Activity activity = getActivity();
-        if (activity != null) {
-            activity.runOnUiThread(this::ensureInit);
-        }
-    }
-
-    @PluginMethod
-    public void isReady(PluginCall call) {
-        Activity activity = getActivity();
-        if (activity == null) {
-            JSObject ret = new JSObject();
-            ret.put("initialized", false);
-            ret.put("rewardedReady", false);
-            ret.put("interstitialReady", false);
-            call.resolve(ret);
-            return;
-        }
-        activity.runOnUiThread(() -> {
-            ensureInit();
-            JSObject ret = new JSObject();
-            ret.put("initialized", initialized);
-            ret.put("rewardedReady", rewardVideoAd != null && rewardVideoAd.isAdReady());
-            ret.put("interstitialReady", interstitialAd != null && interstitialAd.isAdReady());
-            call.resolve(ret);
-        });
-    }
-
-    @PluginMethod
-    public void showRewardedAd(PluginCall call) {
-        Activity activity = getActivity();
-        if (activity == null) {
-            call.reject("Activity tidak tersedia");
-            return;
-        }
-        activity.runOnUiThread(() -> {
-            ensureInit();
-            if (rewardVideoAd == null) {
-                call.reject("TopOn APP_KEY / Rewarded placement belum dikonfigurasi");
-                return;
-            }
-            if (!rewardVideoAd.isAdReady()) {
-                rewardVideoAd.load();
-                call.reject("Iklan sedang disiapkan, coba sebentar lagi");
-                return;
-            }
-            final AtomicBoolean settled = new AtomicBoolean(false);
-            final AtomicBoolean earned = new AtomicBoolean(false);
-            rewardVideoAd.setAdListener(new ATRewardVideoListener() {
-                @Override public void onRewardedVideoAdLoaded() {}
-                @Override public void onRewardedVideoAdFailed(AdError error) {}
-                @Override public void onRewardedVideoAdPlayStart(ATAdInfo adInfo) {}
-                @Override public void onRewardedVideoAdPlayEnd(ATAdInfo adInfo) {}
-                @Override public void onRewardedVideoAdPlayFailed(AdError error, ATAdInfo adInfo) {
-                    if (settled.compareAndSet(false, true)) {
-                        call.reject(error != null ? error.getDesc() : "Gagal memutar iklan");
-                    }
-                }
-                @Override public void onReward(ATAdInfo adInfo) { earned.set(true); }
-                @Override public void onRewardedVideoAdPlayClicked(ATAdInfo adInfo) {}
-                @Override public void onRewardedVideoAdClosed(ATAdInfo adInfo) {
-                    rewardVideoAd.load();
-                    if (settled.compareAndSet(false, true)) {
-                        JSObject ret = new JSObject();
-                        ret.put("rewarded", earned.get());
-                        call.resolve(ret);
-                    }
-                }
-            });
-            rewardVideoAd.show(activity);
-        });
-    }
-
-    @PluginMethod
-    public void showInterstitialAd(PluginCall call) {
-        Activity activity = getActivity();
-        if (activity == null) {
-            call.resolve(new JSObject().put("shown", false));
-            return;
-        }
-        activity.runOnUiThread(() -> {
-            ensureInit();
-            if (interstitialAd != null && interstitialAd.isAdReady()) {
-                final AtomicBoolean settled = new AtomicBoolean(false);
-                interstitialAd.setAdListener(new ATInterstitialListener() {
-                    @Override public void onInterstitialAdLoaded() {}
-                    @Override public void onInterstitialAdLoadFail(AdError error) {}
-                    @Override public void onInterstitialAdClicked(ATAdInfo adInfo) {}
-                    @Override public void onInterstitialAdShow(ATAdInfo adInfo) {}
-                    @Override public void onInterstitialAdClose(ATAdInfo adInfo) {
-                        interstitialAd.load();
-                        if (settled.compareAndSet(false, true)) {
-                            call.resolve(new JSObject().put("shown", true));
-                        }
-                    }
-                    @Override public void onInterstitialAdVideoStart(ATAdInfo adInfo) {}
-                    @Override public void onInterstitialAdVideoEnd(ATAdInfo adInfo) {}
-                    @Override public void onInterstitialAdVideoError(AdError error) {
-                        if (settled.compareAndSet(false, true)) {
-                            call.resolve(new JSObject().put("shown", false));
-                        }
-                    }
-                });
-                interstitialAd.show(activity);
-            } else {
-                if (interstitialAd != null) interstitialAd.load();
-                call.resolve(new JSObject().put("shown", false));
-            }
-        });
-    }
-}
-`;
+            const topOnPluginJava = [
+              "package koinkuis3d.gecckocreator;",
+              "",
+              "import android.app.Activity;",
+              "import android.util.Log;",
+              "import com.anythink.core.api.ATAdInfo;",
+              "import com.anythink.core.api.ATSDK;",
+              "import com.anythink.core.api.AdError;",
+              "import com.anythink.interstitial.api.ATInterstitial;",
+              "import com.anythink.interstitial.api.ATInterstitialListener;",
+              "import com.anythink.rewardvideo.api.ATRewardVideoAd;",
+              "import com.anythink.rewardvideo.api.ATRewardVideoListener;",
+              "import com.getcapacitor.JSObject;",
+              "import com.getcapacitor.Plugin;",
+              "import com.getcapacitor.PluginCall;",
+              "import com.getcapacitor.PluginMethod;",
+              "import com.getcapacitor.annotation.CapacitorPlugin;",
+              "import java.util.concurrent.atomic.AtomicBoolean;",
+              "",
+              "@CapacitorPlugin(name = \"TopOnAds\")",
+              "public class TopOnPlugin extends Plugin {",
+              "",
+              "    private static final String TAG = \"TopOnPlugin\";",
+              "    private ATRewardVideoAd rewardVideoAd;",
+              "    private ATInterstitial interstitialAd;",
+              "    private boolean initialized = false;",
+              "",
+              "    private void ensureInit() {",
+              "        if (initialized) return;",
+              "        Activity activity = getActivity();",
+              "        if (activity == null) return;",
+              "",
+              "        String appId = getContext().getString(R.string.topon_app_id);",
+              "        String appKey = getContext().getString(R.string.topon_app_key);",
+              "",
+              "        if (",
+              "            appId == null || appId.trim().isEmpty() || appId.startsWith(\"REPLACE_\") ||",
+              "            appKey == null || appKey.trim().isEmpty() || appKey.startsWith(\"REPLACE_\")",
+              "        ) {",
+              "            Log.w(TAG, \"TopOn APP_ID / APP_KEY not configured yet\");",
+              "            return;",
+              "        }",
+              "",
+              "        ATSDK.init(getContext().getApplicationContext(), appId, appKey);",
+              "        initialized = true;",
+              "",
+              "        String rewardPlacement = getContext().getString(R.string.topon_rewarded_id);",
+              "        if (rewardPlacement != null && !rewardPlacement.trim().isEmpty() && !rewardPlacement.startsWith(\"REPLACE_\")) {",
+              "            rewardVideoAd = new ATRewardVideoAd(activity, rewardPlacement);",
+              "            rewardVideoAd.load();",
+              "        }",
+              "",
+              "        String interPlacement = getContext().getString(R.string.topon_interstitial_id);",
+              "        if (interPlacement != null && !interPlacement.trim().isEmpty() && !interPlacement.startsWith(\"REPLACE_\")) {",
+              "            interstitialAd = new ATInterstitial(activity, interPlacement);",
+              "            interstitialAd.load();",
+              "        }",
+              "    }",
+              "",
+              "    @Override",
+              "    public void load() {",
+              "        super.load();",
+              "        Activity activity = getActivity();",
+              "        if (activity != null) {",
+              "            activity.runOnUiThread(this::ensureInit);",
+              "        }",
+              "    }",
+              "",
+              "    @PluginMethod",
+              "    public void isReady(PluginCall call) {",
+              "        Activity activity = getActivity();",
+              "        if (activity == null) {",
+              "            JSObject ret = new JSObject();",
+              "            ret.put(\"initialized\", false);",
+              "            ret.put(\"rewardedReady\", false);",
+              "            ret.put(\"interstitialReady\", false);",
+              "            call.resolve(ret);",
+              "            return;",
+              "        }",
+              "        activity.runOnUiThread(() -> {",
+              "            ensureInit();",
+              "            JSObject ret = new JSObject();",
+              "            ret.put(\"initialized\", initialized);",
+              "            ret.put(\"rewardedReady\", rewardVideoAd != null && rewardVideoAd.isAdReady());",
+              "            ret.put(\"interstitialReady\", interstitialAd != null && interstitialAd.isAdReady());",
+              "            call.resolve(ret);",
+              "        });",
+              "    }",
+              "",
+              "    @PluginMethod",
+              "    public void showRewardedAd(PluginCall call) {",
+              "        Activity activity = getActivity();",
+              "        if (activity == null) {",
+              "            call.reject(\"Activity tidak tersedia\");",
+              "            return;",
+              "        }",
+              "        activity.runOnUiThread(() -> {",
+              "            ensureInit();",
+              "            if (rewardVideoAd == null) {",
+              "                call.reject(\"TopOn APP_KEY / Rewarded placement belum dikonfigurasi\");",
+              "                return;",
+              "            }",
+              "            if (!rewardVideoAd.isAdReady()) {",
+              "                rewardVideoAd.load();",
+              "                call.reject(\"Iklan sedang disiapkan, coba sebentar lagi\");",
+              "                return;",
+              "            }",
+              "            final AtomicBoolean settled = new AtomicBoolean(false);",
+              "            final AtomicBoolean earned = new AtomicBoolean(false);",
+              "            rewardVideoAd.setAdListener(new ATRewardVideoListener() {",
+              "                @Override public void onRewardedVideoAdLoaded() {}",
+              "                @Override public void onRewardedVideoAdFailed(AdError error) {}",
+              "                @Override public void onRewardedVideoAdPlayStart(ATAdInfo adInfo) {}",
+              "                @Override public void onRewardedVideoAdPlayEnd(ATAdInfo adInfo) {}",
+              "                @Override public void onRewardedVideoAdPlayFailed(AdError error, ATAdInfo adInfo) {",
+              "                    if (settled.compareAndSet(false, true)) {",
+              "                        call.reject(error != null ? error.getDesc() : \"Gagal memutar iklan\");",
+              "                    }",
+              "                }",
+              "                @Override public void onReward(ATAdInfo adInfo) { earned.set(true); }",
+              "                @Override public void onRewardedVideoAdPlayClicked(ATAdInfo adInfo) {}",
+              "                @Override public void onRewardedVideoAdClosed(ATAdInfo adInfo) {",
+              "                    rewardVideoAd.load();",
+              "                    if (settled.compareAndSet(false, true)) {",
+              "                        JSObject ret = new JSObject();",
+              "                        ret.put(\"rewarded\", earned.get());",
+              "                        call.resolve(ret);",
+              "                    }",
+              "                }",
+              "            });",
+              "            rewardVideoAd.show(activity);",
+              "        });",
+              "    }",
+              "",
+              "    @PluginMethod",
+              "    public void showInterstitialAd(PluginCall call) {",
+              "        Activity activity = getActivity();",
+              "        if (activity == null) {",
+              "            call.resolve(new JSObject().put(\"shown\", false));",
+              "            return;",
+              "        }",
+              "        activity.runOnUiThread(() -> {",
+              "            ensureInit();",
+              "            if (interstitialAd != null && interstitialAd.isAdReady()) {",
+              "                final AtomicBoolean settled = new AtomicBoolean(false);",
+              "                interstitialAd.setAdListener(new ATInterstitialListener() {",
+              "                    @Override public void onInterstitialAdLoaded() {}",
+              "                    @Override public void onInterstitialAdLoadFail(AdError error) {}",
+              "                    @Override public void onInterstitialAdClicked(ATAdInfo adInfo) {}",
+              "                    @Override public void onInterstitialAdShow(ATAdInfo adInfo) {}",
+              "                    @Override public void onInterstitialAdClose(ATAdInfo adInfo) {",
+              "                        interstitialAd.load();",
+              "                        if (settled.compareAndSet(false, true)) {",
+              "                            call.resolve(new JSObject().put(\"shown\", true));",
+              "                        }",
+              "                    }",
+              "                    @Override public void onInterstitialAdVideoStart(ATAdInfo adInfo) {}",
+              "                    @Override public void onInterstitialAdVideoEnd(ATAdInfo adInfo) {}",
+              "                    @Override public void onInterstitialAdVideoError(AdError error) {",
+              "                        if (settled.compareAndSet(false, true)) {",
+              "                            call.resolve(new JSObject().put(\"shown\", false));",
+              "                        }",
+              "                    }",
+              "                });",
+              "                interstitialAd.show(activity);",
+              "            } else {",
+              "                if (interstitialAd != null) interstitialAd.load();",
+              "                call.resolve(new JSObject().put(\"shown\", false));",
+              "            }",
+              "        });",
+              "    }",
+              "}"
+            ].join("\n");
             fs.writeFileSync(path.join(pkgPath, "TopOnPlugin.java"), topOnPluginJava, "utf8");
 
             const mainActivityJava = path.join(pkgPath, "MainActivity.java");
