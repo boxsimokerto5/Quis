@@ -247,13 +247,13 @@ jobs:
               "import android.os.Handler;",
               "import android.os.Looper;",
               "import android.util.Log;",
-              "import com.anythink.core.api.ATAdInfo;",
-              "import com.anythink.core.api.ATSDK;",
-              "import com.anythink.core.api.AdError;",
-              "import com.anythink.interstitial.api.ATInterstitial;",
-              "import com.anythink.interstitial.api.ATInterstitialListener;",
-              "import com.anythink.rewardvideo.api.ATRewardVideoAd;",
-              "import com.anythink.rewardvideo.api.ATRewardVideoListener;",
+              "import com.secmtp.sdk.core.api.ATAdInfo;",
+              "import com.secmtp.sdk.core.api.ATSDK;",
+              "import com.secmtp.sdk.core.api.AdError;",
+              "import com.secmtp.sdk.interstitial.api.ATInterstitial;",
+              "import com.secmtp.sdk.interstitial.api.ATInterstitialListener;",
+              "import com.secmtp.sdk.rewardvideo.api.ATRewardVideoAd;",
+              "import com.secmtp.sdk.rewardvideo.api.ATRewardVideoListener;",
               "import com.getcapacitor.JSObject;",
               "import com.getcapacitor.Plugin;",
               "import com.getcapacitor.PluginCall;",
@@ -607,6 +607,8 @@ jobs:
             const proguardPath = path.join(appDir, "proguard-rules.pro");
             const proguardRules = [
               "",
+              "-keep class com.secmtp.sdk.** { *; }",
+              "-dontwarn com.secmtp.sdk.**",
               "-keep class com.anythink.** { *; }",
               "-dontwarn com.anythink.**",
               "-keep class com.tramini.** { *; }",
@@ -619,7 +621,7 @@ jobs:
               ""
             ].join("\n");
             const existingProguard = fs.existsSync(proguardPath) ? fs.readFileSync(proguardPath, "utf8") : "";
-            if (!existingProguard.includes("com.anythink.**")) {
+            if (!existingProguard.includes("com.secmtp.sdk.**")) {
               fs.writeFileSync(proguardPath, existingProguard + proguardRules, "utf8");
             }
             console.log("Android Capacitor + TopOn + Meta + Liftoff setup completed successfully.");
