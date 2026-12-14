@@ -19,7 +19,7 @@ export type GamePhase = 'title' | 'playing' | 'paused' | 'gameover';
 
 export type GameMode = 'classic' | 'marathon';
 
-export type EWalletProvider = 'gopay' | 'dana' | 'ovo';
+export type EWalletProvider = 'ewallet' | 'voucher' | 'bank' | 'gopay' | 'dana' | 'ovo';
 
 export interface ExchangeTier {
   id: string;
@@ -31,11 +31,14 @@ export interface ExchangeTier {
 export interface RedemptionRecord {
   id: string;
   provider: EWalletProvider;
+  channelLabel?: string;
   phoneNumber: string;
+  note?: string;
   coinsSpent: number;
   idrAmount: number;
   createdAt: string;
   referenceCode: string;
+  status?: 'pending' | 'completed';
 }
 
 export interface AnswerFeedback {

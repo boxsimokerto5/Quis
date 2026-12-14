@@ -104,7 +104,7 @@ export function StatsModal({ coinBalance, profile, history, onClose }: StatsModa
               </div>
             </div>
             <div className="rounded-xl border border-white/10 bg-[#161c2e] p-3.5">
-              <div className="text-[11px] text-slate-400">Total Ditukar (Simulasi)</div>
+              <div className="text-[11px] text-slate-400">Total Diajukan</div>
               <div className="font-mono-num text-lg font-bold text-emerald-400 mt-0.5">
                 Rp {totalRedeemedIdr.toLocaleString('id-ID')}
               </div>

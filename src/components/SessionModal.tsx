@@ -159,7 +159,7 @@ export function SessionModal({
             className="flex w-full items-center justify-center gap-2 rounded-xl border border-amber-500/40 bg-[#161c2e] py-2.5 text-sm font-semibold text-amber-300 hover:bg-amber-500/15 cursor-pointer"
           >
             <Wallet className="w-4 h-4" />
-            Tukar Saldo (GoPay · DANA · OVO)
+            Dompet & Tukar Koin
           </button>
 
           <div className="grid grid-cols-2 gap-2.5">

@@ -78,7 +78,7 @@ export function KoinKuisLogoLockup() {
         fontSize="12.5"
         letterSpacing="1.6"
       >
-        ARENA KUIS FISIKA · REWARD SALDO E-WALLET
+        ARENA KUIS FISIKA · KUMPULKAN KOIN REWARD
       </text>
 
       <defs>
@@ -99,30 +99,31 @@ export function WalletProviderLogo({
   provider: EWalletProvider;
   className?: string;
 }) {
-  if (provider === 'gopay') {
+  if (provider === 'voucher') {
     return (
       <svg viewBox="0 0 36 36" fill="none" className={className} aria-hidden="true">
-        <rect width="36" height="36" rx="10" fill="#00AA13" />
-        <circle cx="18" cy="18" r="9.5" fill="#FFFFFF" />
-        <circle cx="18" cy="18" r="4.5" fill="#00AA13" />
+        <rect width="36" height="36" rx="10" fill="#0F766E" />
+        <rect x="8.5" y="11.5" width="19" height="13" rx="2.5" stroke="#CCFBF1" strokeWidth="2" />
+        <path d="M14.5 11.5V24.5" stroke="#CCFBF1" strokeWidth="1.8" strokeDasharray="2.5 2" />
+        <circle cx="21.5" cy="18" r="2" fill="#CCFBF1" />
       </svg>
     );
   }
-  if (provider === 'dana') {
+  if (provider === 'bank') {
     return (
       <svg viewBox="0 0 36 36" fill="none" className={className} aria-hidden="true">
-        <rect width="36" height="36" rx="10" fill="#118EEA" />
-        <path
-          d="M8.5 14.5C12.5 11.5 16.5 17 20.5 17C23.5 17 26 14.8 27.5 13.5V22.5C25.5 24.5 22.8 25.5 19.5 25.5C15.5 25.5 12 21.5 8.5 22.5V14.5Z"
-          fill="#FFFFFF"
-        />
+        <rect width="36" height="36" rx="10" fill="#1D4ED8" />
+        <path d="M18 9L27 14H9L18 9Z" fill="#DBEAFE" />
+        <path d="M11.5 16V23M18 16V23M24.5 16V23" stroke="#DBEAFE" strokeWidth="2" strokeLinecap="round" />
+        <rect x="9" y="24.5" width="18" height="2" rx="1" fill="#DBEAFE" />
       </svg>
     );
   }
   return (
     <svg viewBox="0 0 36 36" fill="none" className={className} aria-hidden="true">
-      <rect width="36" height="36" rx="10" fill="#4C3494" />
-      <circle cx="18" cy="18" r="8.5" stroke="#FFFFFF" strokeWidth="4" />
+      <rect width="36" height="36" rx="10" fill="#B45309" />
+      <rect x="9" y="11" width="18" height="14" rx="2.5" stroke="#FEF3C7" strokeWidth="2" />
+      <path d="M21 16H27V20H21C19.9 20 19 19.1 19 18C19 16.9 19.9 16 21 16Z" fill="#FEF3C7" />
     </svg>
   );
 }

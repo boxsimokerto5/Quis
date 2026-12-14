@@ -421,21 +421,26 @@ export default function App() {
 
   const handleRedeem = (
     provider: EWalletProvider,
+    channelLabel: string,
     phoneNumber: string,
-    tier: ExchangeTier
+    tier: ExchangeTier,
+    note?: string
   ): RedemptionRecord | null => {
     if (coinBalance < tier.coins) return null;
 
     const record: RedemptionRecord = {
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       provider,
+      channelLabel,
       phoneNumber,
+      note: note?.trim() || undefined,
       coinsSpent: tier.coins,
       idrAmount: tier.idr,
       createdAt: new Date().toISOString(),
       referenceCode: `KK-${provider.toUpperCase().slice(0, 2)}-${Math.floor(
         100000 + Math.random() * 900000
       )}`,
+      status: 'pending',
     };
 
     setCoinBalance((prev) => Math.max(0, prev - tier.coins));
@@ -580,13 +585,11 @@ export default function App() {
         />
       )}
 
-      {/* GoPay / DANA / OVO Exchange Modal */}
+      {/* Brand-Neutral Wallet & Reward Redemption Modal */}
       {activeModal === 'wallet' && (
         <WalletModal
           coinBalance={coinBalance}
           history={history}
-          requireAdOnRedeem={isNativeAndroidAdsAvailable()}
-          onWatchRewardedAd={showRewardedBonusAd}
           onRedeem={handleRedeem}
           onClose={() => setActiveModal('none')}
         />
